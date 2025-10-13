@@ -50,9 +50,14 @@ func genCreateTableStmt(buf *bytes.Buffer, stmt *sql.CreateTableStmt) error {
 		}
 
 		goType := mapSQLTypeToGolang(col.Type.Name)
-		jsonTag := col.Name.Name
 
-		buf.WriteString(fmt.Sprintf("\t%s %s `json:\"%s\"`\n", fieldName, goType, jsonTag))
+		// Conditionally add json tag
+		jsonTag := ""
+		if tagName, ok := parseCommentDirective(col.Comment, "json"); ok {
+			jsonTag = fmt.Sprintf(`json:"%s"`, tagName)
+		}
+
+		buf.WriteString(fmt.Sprintf("\t%s %s `%s`\n", fieldName, goType, jsonTag))
 	}
 
 	buf.WriteString("}\n\n")

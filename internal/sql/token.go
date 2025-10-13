@@ -340,6 +340,14 @@ var tokens = [...]string{
 
 var keywords map[string]Token
 
+// String returns the string representation of the token.
+func (t Token) String() string {
+	if int(t) >= len(tokens) {
+		return "UNKNOWN"
+	}
+	return tokens[t]
+}
+
 func init() {
 	keywords = make(map[string]Token)
 	for i := keyword_beg + 1; i < keyword_end; i++ {
