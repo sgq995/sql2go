@@ -27,6 +27,10 @@ func (s *Scanner) Scan() (tok Token, lit string) {
 
 	ch := s.src[s.offset]
 
+	if ch == '-' && s.offset+1 < len(s.src) && s.src[s.offset+1] == '-' {
+		return s.scanComment()
+	}
+
 	if isLetter(ch) {
 		return s.scanIdentifier()
 	} else if isDigit(ch) {
@@ -94,6 +98,18 @@ func (s *Scanner) skipWhitespace() {
 			break
 		}
 	}
+}
+
+func (s *Scanner) scanComment() (Token, string) {
+	start := s.offset
+	s.offset += 2 // Skip --
+
+	for s.offset < len(s.src) && s.src[s.offset] != '\n' {
+		s.offset++
+	}
+
+	lit := string(s.src[start+2 : s.offset])
+	return COMMENT, strings.TrimSpace(lit)
 }
 
 func isLetter(ch byte) bool {

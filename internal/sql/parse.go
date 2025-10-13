@@ -88,6 +88,12 @@ func (p *Parser) parseCreateStatement() *CreateTableStmt {
 
 	stmt.Name = &Ident{Name: p.curToken.Literal}
 
+	// Check for a trailing comment directive for the table
+	if p.peekToken.Type == COMMENT {
+		p.nextToken()
+		stmt.Comment = p.curToken.Literal
+	}
+
 	if !p.expectPeek(LPAREN) {
 		return nil
 	}
@@ -192,7 +198,15 @@ func (p *Parser) parseColumnDefinition() *ColumnDefinition {
 			col.Constraints = append(col.Constraints, &Constraint{Type: AUTOINCREMENT})
 		default:
 			// No more constraints for this column
-			return col
+			break
 		}
 	}
+
+	// Check for a trailing comment directive for the column
+	if p.peekToken.Type == COMMENT {
+		p.nextToken()
+		col.Comment = p.curToken.Literal
+	}
+
+	return col
 }
