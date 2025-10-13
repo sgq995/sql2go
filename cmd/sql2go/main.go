@@ -30,6 +30,14 @@ func main() {
 	}
 	ast := p.Parse()
 
+	if len(p.Errors) > 0 {
+		log.Println("Found parsing errors:")
+		for _, msg := range p.Errors {
+			log.Println("\t- " + msg)
+		}
+		os.Exit(1)
+	}
+
 	// 3. Determine output path and package name
 	dir := filepath.Dir(inputPath)
 	packageName := filepath.Base(dir)
