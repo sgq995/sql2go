@@ -41,9 +41,9 @@ func genStatement(buf *bytes.Buffer, stmt sql.Stmt) error {
 }
 
 func genCreateTableStmt(buf *bytes.Buffer, stmt *sql.CreateTableStmt) error {
-	tableDirectives := parseAllCommentDirectives(stmt.Comment)
+	// tableDirectives := parseAllCommentDirectives(stmt.Comment)
 	structName := toPascalCase(stmt.Name.Name)
-	if name, ok := tableDirectives["name"]; ok {
+	if name, ok := parseCommentDirective(stmt.Comment, "name"); ok {
 		structName = name
 	}
 
@@ -51,54 +51,62 @@ func genCreateTableStmt(buf *bytes.Buffer, stmt *sql.CreateTableStmt) error {
 	buf.WriteString(fmt.Sprintf("type %s struct {\n", structName))
 
 	for _, col := range stmt.Columns {
-		colDirectives := parseAllCommentDirectives(col.Comment)
+		// colDirectives := parseAllCommentDirectives(col.Comment)
 
 		fieldName := toPascalCase(col.Name.Name)
-		if name, ok := colDirectives["name"]; ok {
+		if name, ok := parseCommentDirective(col.Comment, "name"); ok {
 			fieldName = name
 		}
 
 		goType := mapSQLTypeToGolang(col.Type.Name)
 
+		// Conditionally add json tag
 		jsonTag := ""
-		if tagName, ok := colDirectives["json"]; ok {
+		if tagName, ok := parseCommentDirective(col.Comment, "json"); ok {
 			jsonTag = fmt.Sprintf(`json:"%s"`, tagName)
 		}
 
-		buf.WriteString(fmt.Sprintf("\t%s %s `%s`\n", fieldName, goType, jsonTag))
+		if jsonTag != "" {
+			buf.WriteString(fmt.Sprintf("\t%s %s `%s`\n", fieldName, goType, jsonTag))
+		} else {
+			buf.WriteString(fmt.Sprintf("\t%s %s\n", fieldName, goType))
+		}
 	}
 
 	buf.WriteString("}\n\n")
 	return nil
 }
 
-// parseAllCommentDirectives parses a comment string for multiple directives
-// like `key1: "value1", key2: "value2"`.
-// It returns a map of directive keys to their values.
-func parseAllCommentDirectives(comment string) map[string]string {
-	directives := make(map[string]string)
-	parts := strings.Split(comment, ",") // Split by comma
+// parseCommentDirective looks for a key in a comment string like `key: "value"`
+func parseCommentDirective(comment, key string) (string, bool) {
+	prefix := key + ":"
+	prefixStart := strings.Index(comment, prefix)
+	if prefixStart == -1 {
+		return "", false
+	}
 
-	for _, part := range parts {
-		part = strings.TrimSpace(part)
-		if part == "" {
-			continue
-		}
-
-		kv := strings.SplitN(part, ":", 2) // Split into key and value
-		if len(kv) != 2 {
-			continue // Not a valid key:value pair
-		}
-
-		key := strings.TrimSpace(kv[0])
-		value := strings.TrimSpace(kv[1])
-		value = strings.Trim(value, "\"") // Trim quotes from value
-
-		if key != "" && value != "" {
-			directives[key] = value
+	trimmedComment := strings.TrimSpace(comment[prefixStart:])
+	value := strings.TrimPrefix(trimmedComment, prefix)
+	begin := -1
+	end := -1
+	for index, ch := range value {
+		if ch == '"' {
+			if begin == -1 {
+				begin = index
+			} else {
+				end = index
+				break
+			}
 		}
 	}
-	return directives
+	value = value[begin : end+1]
+	value = strings.Trim(value, "\"") // Trim quotes
+
+	if value == "" {
+		return "", false
+	}
+
+	return value, true
 }
 
 func mapSQLTypeToGolang(sqlType string) string {

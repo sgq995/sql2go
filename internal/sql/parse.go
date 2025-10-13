@@ -57,6 +57,10 @@ func (p *Parser) Parse() *Program {
 	program.Statements = []Stmt{}
 
 	for p.curToken.Type != EOF {
+		if p.curToken.Type == SEMICOLON {
+			p.nextToken()
+			continue
+		}
 		// Skip comments at the statement level
 		if p.curToken.Type == COMMENT {
 			p.nextToken()
@@ -246,6 +250,9 @@ func (p *Parser) parseColumnDefinition() *ColumnDefinition {
 			p.nextToken()
 		default:
 			// No more constraints for this column
+			if p.peekToken.Type == COMMENT {
+				col.Comment = p.peekToken.Literal
+			}
 			return col
 		}
 	}
