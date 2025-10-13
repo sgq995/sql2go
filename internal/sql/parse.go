@@ -5,8 +5,6 @@ import (
 	"strconv"
 )
 
-
-
 // --- Parser ---
 
 // Parser holds the state of our parser.
@@ -132,8 +130,17 @@ func (p *Parser) parseColumnDefinitionList() []*ColumnDefinition {
 
 	for p.peekToken.Type == COMMA {
 		p.nextToken() // consume ','
-		p.nextToken() // move to the next column name
+		p.nextToken() // move to the next token
+
+		// If the next token is the end of the list, break
+		if p.curToken.Type == RPAREN {
+			break
+		}
+
 		col := p.parseColumnDefinition()
+		if col == nil { // If a column could not be parsed, stop.
+			return nil
+		}
 		columns = append(columns, col)
 	}
 
@@ -179,6 +186,7 @@ func (p *Parser) parseColumnDefinition() *ColumnDefinition {
 	}
 
 	// Loop to parse constraints
+constraintLoop:
 	for {
 		switch p.peekToken.Type {
 		case NOT:
@@ -198,7 +206,7 @@ func (p *Parser) parseColumnDefinition() *ColumnDefinition {
 			col.Constraints = append(col.Constraints, &Constraint{Type: AUTOINCREMENT})
 		default:
 			// No more constraints for this column
-			break
+			break constraintLoop
 		}
 	}
 
