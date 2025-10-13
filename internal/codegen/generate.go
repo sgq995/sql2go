@@ -3,6 +3,7 @@ package codegen
 import (
 	"bytes"
 	"fmt"
+	"go/format"
 	"strings"
 
 	"segoqu.com/sql2go/internal/sql"
@@ -21,7 +22,12 @@ func Generate(prog *sql.Program, packageName string) ([]byte, error) {
 		}
 	}
 
-	return buf.Bytes(), nil
+	formatted, err := format.Source(buf.Bytes())
+	if err != nil {
+		return nil, fmt.Errorf("error formatting generated code: %w", err)
+	}
+
+	return formatted, nil
 }
 
 func genStatement(buf *bytes.Buffer, stmt sql.Stmt) error {
@@ -35,8 +41,9 @@ func genStatement(buf *bytes.Buffer, stmt sql.Stmt) error {
 }
 
 func genCreateTableStmt(buf *bytes.Buffer, stmt *sql.CreateTableStmt) error {
+	tableDirectives := parseAllCommentDirectives(stmt.Comment)
 	structName := toPascalCase(stmt.Name.Name)
-	if name, ok := parseCommentDirective(stmt.Comment, "name"); ok {
+	if name, ok := tableDirectives["name"]; ok {
 		structName = name
 	}
 
@@ -44,16 +51,17 @@ func genCreateTableStmt(buf *bytes.Buffer, stmt *sql.CreateTableStmt) error {
 	buf.WriteString(fmt.Sprintf("type %s struct {\n", structName))
 
 	for _, col := range stmt.Columns {
+		colDirectives := parseAllCommentDirectives(col.Comment)
+
 		fieldName := toPascalCase(col.Name.Name)
-		if name, ok := parseCommentDirective(col.Comment, "name"); ok {
+		if name, ok := colDirectives["name"]; ok {
 			fieldName = name
 		}
 
 		goType := mapSQLTypeToGolang(col.Type.Name)
 
-		// Conditionally add json tag
 		jsonTag := ""
-		if tagName, ok := parseCommentDirective(col.Comment, "json"); ok {
+		if tagName, ok := colDirectives["json"]; ok {
 			jsonTag = fmt.Sprintf(`json:"%s"`, tagName)
 		}
 
@@ -64,23 +72,33 @@ func genCreateTableStmt(buf *bytes.Buffer, stmt *sql.CreateTableStmt) error {
 	return nil
 }
 
-// parseCommentDirective looks for a key in a comment string like `key: "value"`
-func parseCommentDirective(comment, key string) (string, bool) {
-	prefix := key + ":"
-	trimmedComment := strings.TrimSpace(comment)
-	if !strings.HasPrefix(trimmedComment, prefix) {
-		return "", false
+// parseAllCommentDirectives parses a comment string for multiple directives
+// like `key1: "value1", key2: "value2"`.
+// It returns a map of directive keys to their values.
+func parseAllCommentDirectives(comment string) map[string]string {
+	directives := make(map[string]string)
+	parts := strings.Split(comment, ",") // Split by comma
+
+	for _, part := range parts {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+
+		kv := strings.SplitN(part, ":", 2) // Split into key and value
+		if len(kv) != 2 {
+			continue // Not a valid key:value pair
+		}
+
+		key := strings.TrimSpace(kv[0])
+		value := strings.TrimSpace(kv[1])
+		value = strings.Trim(value, "\"") // Trim quotes from value
+
+		if key != "" && value != "" {
+			directives[key] = value
+		}
 	}
-
-	value := strings.TrimPrefix(trimmedComment, prefix)
-	value = strings.TrimSpace(value)
-	value = strings.Trim(value, "\"") // Trim quotes
-
-	if value == "" {
-		return "", false
-	}
-
-	return value, true
+	return directives
 }
 
 func mapSQLTypeToGolang(sqlType string) string {

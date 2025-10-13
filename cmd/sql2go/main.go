@@ -5,6 +5,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"segoqu.com/sql2go/internal/codegen"
 	"segoqu.com/sql2go/internal/sql"
@@ -41,7 +42,7 @@ func main() {
 	// 3. Determine output path and package name
 	dir := filepath.Dir(inputPath)
 	packageName := filepath.Base(dir)
-	outputFilename := "schema_gen.go" // TODO: Make this configurable
+	outputFilename := fmt.Sprintf("%s_gen.go", strings.TrimSuffix(filepath.Base(inputPath), filepath.Ext(inputPath)))
 	outputPath := filepath.Join(dir, outputFilename)
 
 	// 4. Generate code
