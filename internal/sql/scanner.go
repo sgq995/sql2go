@@ -52,6 +52,9 @@ func (s *Scanner) Scan() (tok Token, lit string, line int, col int) {
 	} else if ch == '\'' {
 		lit = s.scanString()
 		return STRING, lit, startLine, startCol
+	} else if ch == '"' {
+		lit = s.scanQuotedIdentifier()
+		return IDENT, lit, startLine, startCol
 	}
 
 	// Handle single-character tokens
@@ -129,13 +132,27 @@ func (s *Scanner) scanString() string {
 }
 
 func (s *Scanner) scanComment() string {
-	s.advance() // consume "-"
-	s.advance() // consume "-"
+	s.advance() // consume '-'
+	s.advance() // consume '-'
 	start := s.offset
 	for s.offset < len(s.src) && s.src[s.offset] != '\n' {
 		s.advance()
 	}
 	return strings.TrimSpace(string(s.src[start:s.offset]))
+}
+
+func (s *Scanner) scanQuotedIdentifier() string {
+	s.advance() // consume opening '"'
+	start := s.offset
+	for s.offset < len(s.src) {
+		if s.src[s.offset] == '"' {
+			break
+		}
+		s.advance()
+	}
+	lit := string(s.src[start:s.offset])
+	s.advance() // consume closing '"'
+	return lit
 }
 
 func isLetter(ch byte) bool {
