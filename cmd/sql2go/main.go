@@ -1,5 +1,51 @@
-package sql2go
+package main
+
+import (
+	"fmt"
+	"log"
+	"os"
+	"path/filepath"
+
+	"segoqu.com/sql2go/internal/codegen"
+	"segoqu.com/sql2go/internal/sql"
+)
 
 func main() {
+	// 1. Check arguments
+	if len(os.Args) != 2 {
+		log.Fatal("Usage: sql2go <path/to/schema.sql>")
+	}
+	inputPath := os.Args[1]
 
+	// 2. Open and parse the input file
+	file, err := os.Open(inputPath)
+	if err != nil {
+		log.Fatalf("Error opening input file: %v", err)
+	}
+	defer file.Close()
+
+	p, err := sql.NewParser(file)
+	if err != nil {
+		log.Fatalf("Error creating parser: %v", err)
+	}
+	ast := p.Parse()
+
+	// 3. Determine output path and package name
+	dir := filepath.Dir(inputPath)
+	packageName := filepath.Base(dir)
+	outputFilename := "schema_gen.go" // TODO: Make this configurable
+	outputPath := filepath.Join(dir, outputFilename)
+
+	// 4. Generate code
+	generatedCode, err := codegen.Generate(ast, packageName)
+	if err != nil {
+		log.Fatalf("Error generating code: %v", err)
+	}
+
+	// 5. Write output file
+	if err := os.WriteFile(outputPath, generatedCode, 0644); err != nil {
+		log.Fatalf("Error writing output file: %v", err)
+	}
+
+	fmt.Printf("Successfully generated %s\n", outputPath)
 }
