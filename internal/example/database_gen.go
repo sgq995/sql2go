@@ -17,7 +17,7 @@ type ApiKey struct {
 
 // Product represents the products table.
 type Product struct {
-	ProductId   string
+	ID          string
 	Name        string
 	Price       float64
 	IsAvailable bool

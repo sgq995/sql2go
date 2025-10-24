@@ -14,6 +14,7 @@ func Generate(prog *sql.Program, packageName string) ([]byte, error) {
 	var buf bytes.Buffer
 
 	buf.WriteString(fmt.Sprintf("package %s\n\n", packageName))
+	buf.WriteString("import \"time\"\n\n")
 
 	for _, stmt := range prog.Statements {
 		err := genStatement(&buf, stmt)

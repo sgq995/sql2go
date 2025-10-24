@@ -20,7 +20,7 @@ CREATE TABLE "api_keys"
 -- This table demonstrates various data types and has no json tags.
 CREATE TABLE "products"
 (
-    product_id   TEXT      NOT NULL,
+    product_id   TEXT      NOT NULL, -- name:"ID"
     name         VARCHAR(100) NOT NULL,
     price        DECIMAL   NOT NULL,
     is_available BOOLEAN   NOT NULL,
